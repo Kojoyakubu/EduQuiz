@@ -42,10 +42,14 @@
       .quiz-actions {
         width: 100%;
         margin-top: 10px;
+        flex-wrap: wrap;
       }
 
-      .quiz-actions button {
+      /* Make all buttons AND links stretch equally on mobile */
+      .quiz-actions button,
+      .quiz-actions a {
         flex: 1;
+        text-align: center;
       }
     }
 
@@ -199,8 +203,11 @@
               <p style="font-size: 12px; color: #999;">Created: ${new Date(quiz.createdAt).toLocaleDateString()}</p>
             </div>
             <div class="quiz-actions">
-              <button class="btn btn-sm btn-primary" onclick="copyQuizCode('${quiz.quizCode}')">
+              <button class="btn btn-sm btn-light" onclick="copyQuizCode('${quiz.quizCode}')">
                 📋 Copy Code
+              </button>
+              <button class="btn btn-sm btn-primary" onclick="copyQuizLink('${quiz.quizCode}')">
+                🔗 Copy Link
               </button>
               <a href="/admin/results/${quiz.quizCode}" class="btn btn-sm btn-secondary">
                 📊 View Results
@@ -215,9 +222,20 @@
     function copyQuizCode(code) {
       navigator.clipboard.writeText(code).then(() => {
         showAlert(`Quiz code "${code}" copied to clipboard!`, 'success');
-      }).catch(err => {
-        console.error('Failed to copy:', err);
-        alert('Quiz code: ' + code);
+      }).catch(() => {
+        // Fallback
+        prompt('Copy this quiz code:', code);
+      });
+    }
+
+    // Copy full quiz link to clipboard (for sharing with students)
+    function copyQuizLink(code) {
+      const quizLink = `${window.location.origin}/quiz/${code}`;
+      navigator.clipboard.writeText(quizLink).then(() => {
+        showAlert(`✓ Quiz link copied! Share it with students: ${quizLink}`, 'success');
+      }).catch(() => {
+        // Fallback
+        prompt('Copy this quiz link to share with students:', quizLink);
       });
     }
 

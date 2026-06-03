@@ -290,14 +290,8 @@
       timerInterval = setInterval(updateTimer, 1000);
     }
 
-    // Submit quiz
-    async function submitQuiz(event) {
-      event.preventDefault();
-
-      if (!confirm('Are you sure you want to submit? You cannot change your answers after this.')) {
-        return;
-      }
-
+    // Core submission logic — called by both manual submit and auto-submit
+    async function performSubmission() {
       clearInterval(timerInterval);
 
       // Prepare submission data
@@ -307,11 +301,15 @@
         quizCode: quizCode,
         answers: studentData.answers.map((answer, index) => ({
           questionIndex: index,
-          selectedOption: answer
+          selectedOption: answer !== null ? answer : -1  // -1 means unanswered
         }))
       };
 
       try {
+        // Disable submit button to prevent double-submission
+        const submitBtn = document.getElementById('submitBtn');
+        if (submitBtn) submitBtn.disabled = true;
+
         const response = await fetch('/api/result/submit', {
           method: 'POST',
           headers: {
@@ -326,7 +324,7 @@
           throw new Error(result.message);
         }
 
-        // Mark quiz as submitted
+        // Mark quiz as submitted in localStorage to prevent duplicates
         localStorage.setItem(`quiz_${quizCode}_submitted`, 'true');
 
         // Display results
@@ -334,16 +332,30 @@
 
       } catch (error) {
         showAlert('Error submitting quiz: ' + error.message, 'error');
+        const submitBtn = document.getElementById('submitBtn');
+        if (submitBtn) submitBtn.disabled = false;
         console.error(error);
       }
     }
 
-    // Auto-submit when time runs out
+    // Submit quiz (manual — shows confirmation dialog)
+    async function submitQuiz(event) {
+      event.preventDefault();
+
+      if (!confirm('Are you sure you want to submit? You cannot change your answers after this.')) {
+        return;
+      }
+
+      await performSubmission();
+    }
+
+    // Auto-submit when time runs out (no confirm dialog — time is up)
     async function submitQuizAuto() {
-      showAlert('Time is up! Submitting your quiz...', 'warning');
-      setTimeout(() => {
-        document.getElementById('quizForm').dispatchEvent(new Event('submit'));
-      }, 1000);
+      showAlert('⏰ Time is up! Submitting your quiz automatically...', 'warning');
+      // Short delay to let the alert render before submission starts
+      setTimeout(async () => {
+        await performSubmission();
+      }, 1200);
     }
 
     // Display results

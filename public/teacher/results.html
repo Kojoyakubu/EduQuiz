@@ -126,6 +126,13 @@
         <div>
           <h2 id="quizTitle"></h2>
           <p id="quizInfo" style="margin: 5px 0 0 0; font-size: 14px; color: #666;"></p>
+          <!-- Quiz Link for sharing with students -->
+          <div id="quizLinkBox" style="margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="quizLink" readonly
+              style="font-size: 13px; color: var(--primary); background: #f0f4ff; border: 1px solid #c5d3f5; border-radius: 4px; padding: 6px 10px; flex: 1; min-width: 200px; cursor: pointer;"
+              onclick="this.select()">
+            <button class="btn btn-sm btn-primary" onclick="copyQuizLink()">📋 Copy Link</button>
+          </div>
         </div>
         <div class="results-actions">
           <a href="/admin" class="btn btn-light btn-sm">← Back to Dashboard</a>
@@ -154,7 +161,7 @@
 
       <!-- Action Buttons -->
       <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
-        <button class="btn btn-secondary" onclick="exportToExcel()">
+        <button class="btn btn-secondary" onclick="exportToExcel(this)">
           📥 Export to Excel
         </button>
         <button class="btn btn-primary" onclick="openEmailModal()">
@@ -214,7 +221,7 @@
           ℹ️ Results will be sent as an Excel attachment to this email address.
         </p>
         <div style="display: flex; gap: 10px;">
-          <button class="btn btn-primary btn-block" onclick="sendResultsEmail()">Send Email</button>
+          <button class="btn btn-primary btn-block" onclick="sendResultsEmail(this)">Send Email</button>
           <button class="btn btn-light btn-block" onclick="closeEmailModal()">Cancel</button>
         </div>
       </div>
@@ -250,8 +257,32 @@
 
     // Display quiz information
     function displayQuizInfo() {
+      // Use textContent (not innerHTML) so no escaping needed — it's safe by default
       document.getElementById('quizTitle').textContent = quizData.title;
-      document.getElementById('quizInfo').textContent = `Subject: ${escapeHtml(quizData.subject)} | Quiz Code: ${quizCode}`;
+      document.getElementById('quizInfo').textContent = `Subject: ${quizData.subject} | Quiz Code: ${quizCode}`;
+
+      // Populate the shareable quiz link
+      const quizLinkInput = document.getElementById('quizLink');
+      quizLinkInput.value = `${window.location.origin}/quiz/${quizCode}`;
+    }
+
+    // Copy quiz link to clipboard
+    function copyQuizLink() {
+      const quizLinkInput = document.getElementById('quizLink');
+      quizLinkInput.select();
+      quizLinkInput.setSelectionRange(0, 99999); // For mobile
+
+      try {
+        navigator.clipboard.writeText(quizLinkInput.value).then(() => {
+          showAlert('✓ Quiz link copied to clipboard! Share it with students.', 'success');
+        }).catch(() => {
+          // Fallback for older browsers
+          document.execCommand('copy');
+          showAlert('✓ Quiz link copied!', 'success');
+        });
+      } catch (err) {
+        showAlert('Could not copy. Please copy the link manually.', 'warning');
+      }
     }
 
     // Display statistics
@@ -318,25 +349,27 @@
       displayResults();
     }
 
-    // Export to Excel
-    async function exportToExcel() {
+    // Export to Excel — receives button element directly to avoid async event.target issues
+    async function exportToExcel(btn) {
       if (resultsData.length === 0) {
         showAlert('No results to export', 'warning');
         return;
       }
 
-      try {
-        const btn = event.target;
-        btn.disabled = true;
-        btn.textContent = '⏳ Exporting...';
+      // Capture button reference immediately (before any await)
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Exporting...';
 
+      try {
         const response = await fetch(`/api/result/export/${quizCode}`);
         if (!response.ok) throw new Error('Failed to export');
 
         // Get filename from response header
-        const filename = response.headers.get('content-disposition')
-          .split('filename=')[1]
-          .replace(/"/g, '');
+        const contentDisposition = response.headers.get('content-disposition');
+        const filename = contentDisposition
+          ? contentDisposition.split('filename=')[1].replace(/"/g, '')
+          : `quiz_${quizCode}_results.xlsx`;
 
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
@@ -353,9 +386,9 @@
       } catch (error) {
         showAlert('Error exporting results: ' + error.message, 'error');
       } finally {
-        const btn = event.target;
+        // Re-enable button regardless of success or failure
         btn.disabled = false;
-        btn.textContent = '📥 Export to Excel';
+        btn.innerHTML = originalText;
       }
     }
 
@@ -373,8 +406,8 @@
       document.getElementById('emailAddress').value = '';
     }
 
-    // Send results via email
-    async function sendResultsEmail() {
+    // Send results via email — receives button element directly to avoid async event.target issues
+    async function sendResultsEmail(btn) {
       const email = document.getElementById('emailAddress').value.trim();
 
       if (!email) {
@@ -382,11 +415,12 @@
         return;
       }
 
-      try {
-        const btn = event.target;
-        btn.disabled = true;
-        btn.textContent = '⏳ Sending...';
+      // Capture button reference immediately (before any await)
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Sending...';
 
+      try {
         const response = await fetch('/api/result/email', {
           method: 'POST',
           headers: {
@@ -411,9 +445,9 @@
         showAlert('Error sending email: ' + error.message, 'error');
         console.error(error);
       } finally {
-        const btn = event.target;
+        // Re-enable button regardless of success or failure
         btn.disabled = false;
-        btn.textContent = 'Send Email';
+        btn.textContent = originalText;
       }
     }
 
