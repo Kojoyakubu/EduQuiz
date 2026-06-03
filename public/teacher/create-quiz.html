@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Quiz - EduQuiz</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .question-builder {
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-left: 5px solid var(--primary);
+      border-radius: 5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    .question-number-label {
+      display: inline-block;
+      background: var(--primary);
+      color: white;
+      padding: 5px 10px;
+      border-radius: 3px;
+      font-weight: 600;
+      margin-bottom: 15px;
+    }
+
+    .option-builder {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 10px;
+      padding: 10px;
+      background: #f8f9fa;
+      border-radius: 5px;
+    }
+
+    .option-builder input[type="text"] {
+      flex: 1;
+    }
+
+    .option-builder input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    .option-builder button {
+      padding: 8px 12px;
+    }
+
+    .question-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #eee;
+    }
+
+    .remove-btn {
+      background: var(--danger);
+      color: white;
+    }
+
+    .remove-btn:hover {
+      background: #c0392b;
+    }
+
+    .warning-text {
+      color: var(--warning);
+      font-size: 14px;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>📝 Create Quiz</h1>
+      <p>Build a new quiz for your students</p>
+    </div>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="/admin">Dashboard</a></li>
+      <li><a href="/admin/create">Create Quiz</a></li>
+      <li><a href="/">Home</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <div class="container-sm">
+      <!-- Alert Messages -->
+      <div id="alert" class="alert"></div>
+
+      <!-- Quiz Info Form -->
+      <form id="quizForm" onsubmit="saveQuiz(event)">
+        <div class="card">
+          <div class="card-header">
+            <h2>Quiz Information</h2>
+          </div>
+          <div class="card-body">
+            <div class="form-group">
+              <label for="quizTitle">Quiz Title *</label>
+              <input type="text" id="quizTitle" required placeholder="e.g., Biology Chapter 5 Quiz">
+            </div>
+
+            <div class="form-group">
+              <label for="subject">Subject *</label>
+              <input type="text" id="subject" required placeholder="e.g., Biology">
+            </div>
+
+            <div class="form-group">
+              <label for="duration">Duration (minutes) *</label>
+              <input type="number" id="duration" required min="1" max="180" placeholder="e.g., 30">
+            </div>
+          </div>
+        </div>
+
+        <!-- Questions Section -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Questions</h2>
+          </div>
+          <div class="card-body">
+            <div id="questionsContainer"></div>
+
+            <button type="button" class="btn btn-secondary" onclick="addQuestion()">
+              ➕ Add Question
+            </button>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div style="text-align: center; margin-top: 30px;">
+          <button type="submit" class="btn btn-primary btn-lg" style="padding: 15px 40px; font-size: 16px;">
+            ✓ Save & Create Quiz
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    let questions = [];
+
+    // Add new question
+    function addQuestion() {
+      const questionIndex = questions.length;
+      questions.push({
+        questionText: '',
+        options: ['', '', '', ''],
+        correctAnswer: 0
+      });
+
+      renderQuestions();
+    }
+
+    // Remove question
+    function removeQuestion(index) {
+      if (questions.length > 1) {
+        questions.splice(index, 1);
+        renderQuestions();
+      } else {
+        showAlert('You must have at least one question', 'warning');
+      }
+    }
+
+    // Add option to question
+    function addOption(questionIndex) {
+      questions[questionIndex].options.push('');
+      renderQuestions();
+    }
+
+    // Remove option from question
+    function removeOption(questionIndex, optionIndex) {
+      if (questions[questionIndex].options.length > 2) {
+        questions[questionIndex].options.splice(optionIndex, 1);
+        // Adjust correct answer if needed
+        if (questions[questionIndex].correctAnswer >= questions[questionIndex].options.length) {
+          questions[questionIndex].correctAnswer = questions[questionIndex].options.length - 1;
+        }
+        renderQuestions();
+      } else {
+        showAlert('Each question must have at least 2 options', 'warning');
+      }
+    }
+
+    // Set correct answer
+    function setCorrectAnswer(questionIndex, optionIndex) {
+      questions[questionIndex].correctAnswer = optionIndex;
+      renderQuestions();
+    }
+
+    // Update question text
+    function updateQuestionText(questionIndex, text) {
+      questions[questionIndex].questionText = text;
+    }
+
+    // Update option text
+    function updateOptionText(questionIndex, optionIndex, text) {
+      questions[questionIndex].options[optionIndex] = text;
+    }
+
+    // Render all questions
+    function renderQuestions() {
+      const container = document.getElementById('questionsContainer');
+      
+      if (questions.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #999; padding: 20px;">No questions yet. Add one to start.</p>';
+        return;
+      }
+
+      container.innerHTML = questions.map((q, qIndex) => `
+        <div class="question-builder">
+          <div class="question-number-label">Question ${qIndex + 1}</div>
+
+          <div class="form-group">
+            <label for="qtext_${qIndex}">Question Text *</label>
+            <textarea id="qtext_${qIndex}" required onchange="updateQuestionText(${qIndex}, this.value)" placeholder="Enter the question">${escapeHtml(q.questionText)}</textarea>
+          </div>
+
+          <div style="margin-top: 15px; margin-bottom: 15px;">
+            <label>Options (Select the correct answer)</label>
+            <div style="margin-top: 10px;">
+              ${q.options.map((option, oIndex) => `
+                <div class="option-builder">
+                  <input type="radio" name="correct_${qIndex}" value="${oIndex}" 
+                    ${q.correctAnswer === oIndex ? 'checked' : ''} 
+                    onchange="setCorrectAnswer(${qIndex}, ${oIndex})" title="Mark as correct answer">
+                  <input type="text" value="${escapeHtml(option)}" 
+                    onchange="updateOptionText(${qIndex}, ${oIndex}, this.value)" 
+                    placeholder="Option ${oIndex + 1}">
+                  ${q.options.length > 2 ? `
+                    <button type="button" class="btn btn-sm remove-btn" onclick="removeOption(${qIndex}, ${oIndex})">
+                      ✕
+                    </button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            <button type="button" class="btn btn-sm btn-light" onclick="addOption(${qIndex})" style="margin-top: 10px;">
+              ➕ Add Option
+            </button>
+            <p class="warning-text">ℹ️ Click the radio button to mark the correct answer</p>
+          </div>
+
+          <div class="question-actions">
+            <button type="button" class="btn btn-sm btn-light" onclick="removeQuestion(${qIndex})">
+              🗑️ Remove Question
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Save quiz
+    async function saveQuiz(event) {
+      event.preventDefault();
+
+      // Validate quiz info
+      const title = document.getElementById('quizTitle').value.trim();
+      const subject = document.getElementById('subject').value.trim();
+      const duration = parseInt(document.getElementById('duration').value);
+
+      if (!title || !subject || !duration) {
+        showAlert('Please fill in all quiz information', 'error');
+        return;
+      }
+
+      // Validate questions
+      if (questions.length === 0) {
+        showAlert('Add at least one question', 'error');
+        return;
+      }
+
+      for (let q of questions) {
+        if (!q.questionText.trim()) {
+          showAlert('All questions must have text', 'error');
+          return;
+        }
+        if (q.options.filter(o => o.trim()).length < 2) {
+          showAlert('Each question must have at least 2 options', 'error');
+          return;
+        }
+      }
+
+      // Prepare quiz data
+      const quizData = {
+        title,
+        subject,
+        duration,
+        questions: questions.map(q => ({
+          questionText: q.questionText,
+          options: q.options,
+          correctAnswer: q.correctAnswer
+        }))
+      };
+
+      try {
+        // Disable submit button
+        event.target.querySelector('button[type="submit"]').disabled = true;
+
+        const response = await fetch('/api/quiz/quizzes', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(quizData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || 'Failed to create quiz');
+        }
+
+        showAlert('✓ Quiz created successfully!', 'success');
+
+        // Redirect to results page after short delay
+        setTimeout(() => {
+          window.location.href = `/admin/results/${result.quizCode}`;
+        }, 2000);
+
+      } catch (error) {
+        showAlert('Error saving quiz: ' + error.message, 'error');
+        event.target.querySelector('button[type="submit"]').disabled = false;
+        console.error(error);
+      }
+    }
+
+    // Utility functions
+    function showAlert(message, type) {
+      const alert = document.getElementById('alert');
+      alert.textContent = message;
+      alert.className = `alert alert-${type} show`;
+      
+      setTimeout(() => {
+        alert.classList.remove('show');
+      }, 5000);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Initialize with one empty question
+    window.addEventListener('load', () => {
+      addQuestion();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Results - EduQuiz</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 20px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .results-header h2 {
+      margin: 0;
+      color: var(--primary);
+    }
+
+    .results-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .results-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: white;
+      padding: 15px;
+      border-radius: 5px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      text-align: center;
+    }
+
+    .stat-box h4 {
+      margin: 0 0 10px 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .stat-box .number {
+      font-size: 28px;
+      font-weight: bold;
+      color: var(--primary);
+    }
+
+    .search-filter {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-filter input {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 40px 20px;
+      color: #999;
+    }
+
+    @media (max-width: 768px) {
+      .results-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .results-actions {
+        width: 100%;
+      }
+
+      .results-actions button,
+      .results-actions a {
+        flex: 1;
+      }
+
+      .search-filter {
+        flex-direction: column;
+      }
+
+      .search-filter input {
+        min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>📊 Quiz Results</h1>
+      <p>View and manage student submissions</p>
+    </div>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="/admin">Dashboard</a></li>
+      <li><a href="/admin/create">Create Quiz</a></li>
+      <li><a href="/">Home</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <div class="container">
+      <!-- Alert Messages -->
+      <div id="alert" class="alert"></div>
+
+      <!-- Quiz Info Header -->
+      <div class="results-header">
+        <div>
+          <h2 id="quizTitle"></h2>
+          <p id="quizInfo" style="margin: 5px 0 0 0; font-size: 14px; color: #666;"></p>
+        </div>
+        <div class="results-actions">
+          <a href="/admin" class="btn btn-light btn-sm">← Back to Dashboard</a>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="results-stats">
+        <div class="stat-box">
+          <h4>Total Submissions</h4>
+          <div class="number" id="totalSubmissions">0</div>
+        </div>
+        <div class="stat-box">
+          <h4>Average Score</h4>
+          <div class="number" id="averageScore">0%</div>
+        </div>
+        <div class="stat-box">
+          <h4>Highest Score</h4>
+          <div class="number" id="highestScore">0%</div>
+        </div>
+        <div class="stat-box">
+          <h4>Lowest Score</h4>
+          <div class="number" id="lowestScore">0%</div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" onclick="exportToExcel()">
+          📥 Export to Excel
+        </button>
+        <button class="btn btn-primary" onclick="openEmailModal()">
+          📧 Email Results
+        </button>
+        <button class="btn btn-light" onclick="location.reload()">
+          🔄 Refresh
+        </button>
+      </div>
+
+      <!-- Search/Filter -->
+      <div class="search-filter">
+        <input type="text" id="searchInput" placeholder="Search by student name or class..." onkeyup="filterResults()">
+      </div>
+
+      <!-- Results Table -->
+      <div class="card">
+        <div class="card-body">
+          <div style="overflow-x: auto;">
+            <table id="resultsTable">
+              <thead>
+                <tr>
+                  <th>Student Name</th>
+                  <th>Class</th>
+                  <th>Score</th>
+                  <th>Percentage</th>
+                  <th>Submitted At</th>
+                </tr>
+              </thead>
+              <tbody id="resultsBody">
+                <tr>
+                  <td colspan="5" style="text-align: center; padding: 20px;">Loading results...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="noResults" class="no-results" style="display: none;">
+            <p>No submissions yet for this quiz.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Email Modal -->
+  <div id="emailModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div class="card" style="max-width: 400px; margin: 0;">
+      <div class="card-header">
+        <h2>Send Results via Email</h2>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label for="emailAddress">Your Email Address *</label>
+          <input type="email" id="emailAddress" placeholder="your-email@example.com" required>
+        </div>
+        <p style="font-size: 14px; color: #666; margin-bottom: 20px;">
+          ℹ️ Results will be sent as an Excel attachment to this email address.
+        </p>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-primary btn-block" onclick="sendResultsEmail()">Send Email</button>
+          <button class="btn btn-light btn-block" onclick="closeEmailModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let quizCode = window.location.pathname.split('/').pop();
+    let quizData = null;
+    let resultsData = [];
+    let filteredResults = [];
+
+    // Load results on page load
+    async function loadResults() {
+      try {
+        const response = await fetch(`/api/result/results/${quizCode}`);
+        if (!response.ok) throw new Error('Failed to load results');
+
+        const data = await response.json();
+        quizData = data.quiz;
+        resultsData = data.results;
+        filteredResults = [...resultsData];
+
+        displayQuizInfo();
+        displayStats();
+        displayResults();
+
+      } catch (error) {
+        showAlert('Error loading results: ' + error.message, 'error');
+        console.error(error);
+      }
+    }
+
+    // Display quiz information
+    function displayQuizInfo() {
+      document.getElementById('quizTitle').textContent = quizData.title;
+      document.getElementById('quizInfo').textContent = `Subject: ${escapeHtml(quizData.subject)} | Quiz Code: ${quizCode}`;
+    }
+
+    // Display statistics
+    function displayStats() {
+      document.getElementById('totalSubmissions').textContent = resultsData.length;
+
+      if (resultsData.length === 0) {
+        document.getElementById('averageScore').textContent = 'N/A';
+        document.getElementById('highestScore').textContent = 'N/A';
+        document.getElementById('lowestScore').textContent = 'N/A';
+        return;
+      }
+
+      const scores = resultsData.map(r => (r.score / r.totalQuestions) * 100);
+      const avgScore = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1);
+      const highestScore = Math.max(...scores).toFixed(1);
+      const lowestScore = Math.min(...scores).toFixed(1);
+
+      document.getElementById('averageScore').textContent = avgScore + '%';
+      document.getElementById('highestScore').textContent = highestScore + '%';
+      document.getElementById('lowestScore').textContent = lowestScore + '%';
+    }
+
+    // Display results in table
+    function displayResults() {
+      const tbody = document.getElementById('resultsBody');
+      const noResults = document.getElementById('noResults');
+
+      if (filteredResults.length === 0) {
+        tbody.innerHTML = '';
+        noResults.style.display = 'block';
+        return;
+      }
+
+      noResults.style.display = 'none';
+      tbody.innerHTML = filteredResults.map(result => {
+        const percentage = ((result.score / result.totalQuestions) * 100).toFixed(1);
+        const date = new Date(result.submittedAt).toLocaleString();
+
+        return `
+          <tr>
+            <td>${escapeHtml(result.studentName)}</td>
+            <td>${escapeHtml(result.className)}</td>
+            <td>${result.score} / ${result.totalQuestions}</td>
+            <td>
+              <span style="background: ${percentage >= 80 ? 'var(--secondary)' : percentage >= 50 ? 'var(--warning)' : 'var(--danger)'}; 
+                           color: white; padding: 4px 8px; border-radius: 3px; display: inline-block;">
+                ${percentage}%
+              </span>
+            </td>
+            <td>${date}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Filter results
+    function filterResults() {
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+      filteredResults = resultsData.filter(result =>
+        result.studentName.toLowerCase().includes(searchTerm) ||
+        result.className.toLowerCase().includes(searchTerm)
+      );
+      displayResults();
+    }
+
+    // Export to Excel
+    async function exportToExcel() {
+      if (resultsData.length === 0) {
+        showAlert('No results to export', 'warning');
+        return;
+      }
+
+      try {
+        const btn = event.target;
+        btn.disabled = true;
+        btn.textContent = '⏳ Exporting...';
+
+        const response = await fetch(`/api/result/export/${quizCode}`);
+        if (!response.ok) throw new Error('Failed to export');
+
+        // Get filename from response header
+        const filename = response.headers.get('content-disposition')
+          .split('filename=')[1]
+          .replace(/"/g, '');
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+
+        showAlert('✓ Results exported successfully!', 'success');
+
+      } catch (error) {
+        showAlert('Error exporting results: ' + error.message, 'error');
+      } finally {
+        const btn = event.target;
+        btn.disabled = false;
+        btn.textContent = '📥 Export to Excel';
+      }
+    }
+
+    // Email modal functions
+    function openEmailModal() {
+      if (resultsData.length === 0) {
+        showAlert('No results to send', 'warning');
+        return;
+      }
+      document.getElementById('emailModal').style.display = 'flex';
+    }
+
+    function closeEmailModal() {
+      document.getElementById('emailModal').style.display = 'none';
+      document.getElementById('emailAddress').value = '';
+    }
+
+    // Send results via email
+    async function sendResultsEmail() {
+      const email = document.getElementById('emailAddress').value.trim();
+
+      if (!email) {
+        showAlert('Please enter an email address', 'error');
+        return;
+      }
+
+      try {
+        const btn = event.target;
+        btn.disabled = true;
+        btn.textContent = '⏳ Sending...';
+
+        const response = await fetch('/api/result/email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            quizCode: quizCode,
+            recipientEmail: email
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message);
+        }
+
+        showAlert('✓ Email sent successfully!', 'success');
+        closeEmailModal();
+
+      } catch (error) {
+        showAlert('Error sending email: ' + error.message, 'error');
+        console.error(error);
+      } finally {
+        const btn = event.target;
+        btn.disabled = false;
+        btn.textContent = 'Send Email';
+      }
+    }
+
+    // Utility functions
+    function showAlert(message, type) {
+      const alert = document.getElementById('alert');
+      alert.textContent = message;
+      alert.className = `alert alert-${type} show`;
+
+      setTimeout(() => {
+        alert.classList.remove('show');
+      }, 5000);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Close modal when clicking outside
+    document.getElementById('emailModal').addEventListener('click', function(event) {
+      if (event.target === this) {
+        closeEmailModal();
+      }
+    });
+
+    // Load results on page load
+    window.addEventListener('load', loadResults);
+  </script>
+</body>
+</html>

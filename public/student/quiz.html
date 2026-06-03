@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz - EduQuiz</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: white;
+      border-radius: 5px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .quiz-info h2 {
+      color: var(--primary);
+      margin-bottom: 5px;
+    }
+
+    .quiz-info p {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .question-progress {
+      text-align: right;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    @media (max-width: 768px) {
+      .quiz-header {
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .question-progress {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>📚 EduQuiz</h1>
+      <p>Student Quiz</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="container-sm">
+      <!-- Alert Messages -->
+      <div id="alert" class="alert"></div>
+
+      <!-- Student Info Form (shown before quiz starts) -->
+      <div id="studentInfoForm" class="card">
+        <div class="card-header">
+          <h2>Enter Your Details</h2>
+        </div>
+        <form id="infoForm" onsubmit="startQuiz(event)">
+          <div class="form-group">
+            <label for="studentName">Your Full Name *</label>
+            <input type="text" id="studentName" required placeholder="e.g., Kwame Asante">
+          </div>
+
+          <div class="form-group">
+            <label for="className">Your Class *</label>
+            <select id="className" required>
+              <option value="">Select your class</option>
+              <option value="JHS 1">JHS 1</option>
+              <option value="JHS 2">JHS 2</option>
+              <option value="JHS 3">JHS 3</option>
+              <option value="SHS 1">SHS 1</option>
+              <option value="SHS 2">SHS 2</option>
+              <option value="SHS 3">SHS 3</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Start Quiz</button>
+        </form>
+      </div>
+
+      <!-- Quiz Content (shown when quiz starts) -->
+      <div id="quizContent" class="hidden">
+        <!-- Timer -->
+        <div id="timer" class="timer"></div>
+
+        <!-- Quiz Header -->
+        <div class="quiz-header">
+          <div class="quiz-info">
+            <h2 id="quizTitle"></h2>
+            <p id="quizSubject"></p>
+          </div>
+          <div class="question-progress">
+            <div>Question <span id="currentQuestion">1</span> of <span id="totalQuestions">0</span></div>
+          </div>
+        </div>
+
+        <!-- Questions Container -->
+        <form id="quizForm" onsubmit="submitQuiz(event)">
+          <div id="questionsContainer"></div>
+
+          <!-- Navigation Buttons -->
+          <div class="btn-group mt-20">
+            <button type="button" class="btn btn-light" id="prevBtn" onclick="previousQuestion()" style="display:none;">
+              ← Previous
+            </button>
+            <button type="button" class="btn btn-light" id="nextBtn" onclick="nextQuestion()">
+              Next →
+            </button>
+            <button type="submit" class="btn btn-primary" id="submitBtn" style="display:none;">
+              Submit Quiz
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Result Display (shown after submission) -->
+      <div id="resultContent" class="hidden">
+        <div id="resultBanner" class="result-banner"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Quiz Completed!</h2>
+          </div>
+          <div class="card-body">
+            <div style="text-align: center; padding: 20px;">
+              <p style="font-size: 18px; margin-bottom: 20px;" id="resultMessage"></p>
+              <a href="/" class="btn btn-primary">Return Home</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let quizData = null;
+    let studentData = {
+      name: '',
+      class: '',
+      answers: []
+    };
+    let currentQuestionIndex = 0;
+    let timeRemaining = 0;
+    let timerInterval = null;
+    let quizStarted = false;
+    const quizCode = window.location.pathname.split('/').pop();
+
+    // Get quiz data from server
+    async function loadQuiz() {
+      try {
+        const response = await fetch(`/api/quiz/quiz/${quizCode}`);
+        if (!response.ok) {
+          throw new Error('Quiz not found');
+        }
+        quizData = await response.json();
+        
+        // Initialize answers array
+        studentData.answers = new Array(quizData.questions.length).fill(null);
+        
+        // Display quiz info
+        document.getElementById('quizTitle').textContent = quizData.title;
+        document.getElementById('quizSubject').textContent = quizData.subject;
+        document.getElementById('totalQuestions').textContent = quizData.questions.length;
+        
+      } catch (error) {
+        showAlert('Error loading quiz: ' + error.message, 'error');
+        console.error(error);
+      }
+    }
+
+    // Start quiz after student enters info
+    function startQuiz(event) {
+      event.preventDefault();
+      
+      // Check for duplicate submission
+      if (localStorage.getItem(`quiz_${quizCode}_submitted`)) {
+        showAlert('You have already submitted this quiz!', 'warning');
+        return;
+      }
+
+      studentData.name = document.getElementById('studentName').value;
+      studentData.class = document.getElementById('className').value;
+      
+      if (!studentData.name || !studentData.class) {
+        showAlert('Please fill in all fields', 'error');
+        return;
+      }
+
+      quizStarted = true;
+      
+      // Hide form, show quiz
+      document.getElementById('studentInfoForm').classList.add('hidden');
+      document.getElementById('quizContent').classList.remove('hidden');
+
+      // Start timer
+      timeRemaining = quizData.duration * 60;
+      startTimer();
+
+      // Display first question
+      displayQuestion(0);
+    }
+
+    // Display a question
+    function displayQuestion(index) {
+      if (index < 0 || index >= quizData.questions.length) return;
+      
+      currentQuestionIndex = index;
+      const question = quizData.questions[index];
+      
+      const container = document.getElementById('questionsContainer');
+      container.innerHTML = '';
+
+      // Question card
+      const card = document.createElement('div');
+      card.className = 'question-card';
+      card.innerHTML = `
+        <span class="question-number">Question ${index + 1} of ${quizData.questions.length}</span>
+        <div class="question-text">${escapeHtml(question.questionText)}</div>
+        <div class="options">
+          ${question.options.map((option, optIndex) => `
+            <label class="option-label">
+              <input type="radio" name="question_${index}" value="${optIndex}" 
+                ${studentData.answers[index] === optIndex ? 'checked' : ''}>
+              <span class="option-text">${escapeHtml(option)}</span>
+            </label>
+          `).join('')}
+        </div>
+      `;
+
+      container.appendChild(card);
+
+      // Update progress
+      document.getElementById('currentQuestion').textContent = index + 1;
+
+      // Update button visibility
+      document.getElementById('prevBtn').style.display = index > 0 ? 'inline-block' : 'none';
+      document.getElementById('nextBtn').style.display = index < quizData.questions.length - 1 ? 'inline-block' : 'none';
+      document.getElementById('submitBtn').style.display = index === quizData.questions.length - 1 ? 'inline-block' : 'none';
+
+      // Store answer
+      const radios = container.querySelectorAll('input[type="radio"]');
+      radios.forEach(radio => {
+        radio.addEventListener('change', function() {
+          studentData.answers[index] = parseInt(this.value);
+        });
+      });
+    }
+
+    // Navigate between questions
+    function previousQuestion() {
+      if (currentQuestionIndex > 0) {
+        displayQuestion(currentQuestionIndex - 1);
+      }
+    }
+
+    function nextQuestion() {
+      if (currentQuestionIndex < quizData.questions.length - 1) {
+        displayQuestion(currentQuestionIndex + 1);
+      }
+    }
+
+    // Start countdown timer
+    function startTimer() {
+      const timerElement = document.getElementById('timer');
+      
+      function updateTimer() {
+        const minutes = Math.floor(timeRemaining / 60);
+        const seconds = timeRemaining % 60;
+        
+        timerElement.textContent = `⏱ Time Remaining: ${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        timerElement.classList.toggle('warning', timeRemaining < 300); // Less than 5 minutes
+
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          submitQuizAuto();
+        } else {
+          timeRemaining--;
+        }
+      }
+
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    // Submit quiz
+    async function submitQuiz(event) {
+      event.preventDefault();
+
+      if (!confirm('Are you sure you want to submit? You cannot change your answers after this.')) {
+        return;
+      }
+
+      clearInterval(timerInterval);
+
+      // Prepare submission data
+      const submissionData = {
+        studentName: studentData.name,
+        className: studentData.class,
+        quizCode: quizCode,
+        answers: studentData.answers.map((answer, index) => ({
+          questionIndex: index,
+          selectedOption: answer
+        }))
+      };
+
+      try {
+        const response = await fetch('/api/result/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(submissionData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message);
+        }
+
+        // Mark quiz as submitted
+        localStorage.setItem(`quiz_${quizCode}_submitted`, 'true');
+
+        // Display results
+        displayResults(result.result);
+
+      } catch (error) {
+        showAlert('Error submitting quiz: ' + error.message, 'error');
+        console.error(error);
+      }
+    }
+
+    // Auto-submit when time runs out
+    async function submitQuizAuto() {
+      showAlert('Time is up! Submitting your quiz...', 'warning');
+      setTimeout(() => {
+        document.getElementById('quizForm').dispatchEvent(new Event('submit'));
+      }, 1000);
+    }
+
+    // Display results
+    function displayResults(result) {
+      document.getElementById('quizContent').classList.add('hidden');
+      document.getElementById('resultContent').classList.remove('hidden');
+
+      const percentage = parseFloat(result.percentage);
+      const banner = document.getElementById('resultBanner');
+      
+      let bannerClass = 'partial';
+      let message = 'Good effort!';
+
+      if (percentage >= 80) {
+        bannerClass = 'success';
+        message = 'Excellent work!';
+      } else if (percentage < 50) {
+        bannerClass = 'fail';
+        message = 'Keep practicing!';
+      }
+
+      banner.className = `result-banner ${bannerClass}`;
+      banner.innerHTML = `
+        <div class="score-circle">${result.score}/${result.totalQuestions}</div>
+        <h2>${percentage}%</h2>
+        <p>${message}</p>
+      `;
+
+      document.getElementById('resultMessage').textContent = 
+        `You scored ${result.score} out of ${result.totalQuestions} questions correctly. `;
+    }
+
+    // Utility functions
+    function showAlert(message, type) {
+      const alert = document.getElementById('alert');
+      alert.textContent = message;
+      alert.className = `alert alert-${type} show`;
+      
+      setTimeout(() => {
+        alert.classList.remove('show');
+      }, 5000);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Load quiz on page load
+    window.addEventListener('load', loadQuiz);
+  </script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduQuiz - School Quiz Platform</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>📚 EduQuiz</h1>
+      <p>Simple Online Quiz Platform for Schools</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="grid grid-2" style="margin-top: 40px;">
+        <!-- Student Section -->
+        <div class="card">
+          <div class="card-header">
+            <h2>👨‍🎓 Student</h2>
+          </div>
+          <div class="card-body">
+            <p>Access and take quizzes shared by your teacher.</p>
+            <div style="margin-top: 20px;">
+              <label for="quizCode" style="margin-bottom: 10px;">Enter Quiz Code:</label>
+              <input type="text" id="quizCode" placeholder="e.g., ABC12345" maxlength="8">
+              <button class="btn btn-primary btn-block mt-20" onclick="accessQuiz()">
+                Start Quiz
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Teacher Section -->
+        <div class="card">
+          <div class="card-header">
+            <h2>👨‍🏫 Teacher</h2>
+          </div>
+          <div class="card-body">
+            <p>Create quizzes, manage students, and view results.</p>
+            <div class="btn-group mt-20">
+              <a href="/admin" class="btn btn-secondary btn-block">View Dashboard</a>
+              <a href="/admin/create" class="btn btn-primary btn-block">Create Quiz</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Info Section -->
+      <div class="card mt-20">
+        <div class="card-header">
+          <h2>ℹ️ How It Works</h2>
+        </div>
+        <div class="card-body">
+          <div class="grid grid-3">
+            <div style="padding: 15px; border-left: 4px solid var(--primary);">
+              <h3 style="color: var(--primary); margin-bottom: 10px;">For Teachers</h3>
+              <ul style="padding-left: 20px;">
+                <li>Create quizzes with multiple questions</li>
+                <li>Get unique quiz codes to share</li>
+                <li>View all student results</li>
+                <li>Export results to Excel</li>
+                <li>Email results to yourself</li>
+              </ul>
+            </div>
+            <div style="padding: 15px; border-left: 4px solid var(--secondary);">
+              <h3 style="color: var(--secondary); margin-bottom: 10px;">For Students</h3>
+              <ul style="padding-left: 20px;">
+                <li>Enter your name and class</li>
+                <li>Answer quiz questions</li>
+                <li>Submit your answers</li>
+                <li>See your score immediately</li>
+                <li>No account needed!</li>
+              </ul>
+            </div>
+            <div style="padding: 15px; border-left: 4px solid var(--warning);">
+              <h3 style="color: var(--warning); margin-bottom: 10px;">Key Features</h3>
+              <ul style="padding-left: 20px;">
+                <li>Mobile friendly</li>
+                <li>Automatic marking</li>
+                <li>Question timer</li>
+                <li>Secure data storage</li>
+                <li>Easy to use</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Navigate to quiz page with quiz code
+    function accessQuiz() {
+      const quizCode = document.getElementById('quizCode').value.trim().toUpperCase();
+      if (!quizCode) {
+        alert('Please enter a quiz code');
+        return;
+      }
+      window.location.href = `/quiz/${quizCode}`;
+    }
+
+    // Allow Enter key to submit
+    document.getElementById('quizCode').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        accessQuiz();
+      }
+    });
+  </script>
+</body>
+</html>
